@@ -5,7 +5,7 @@
 **Telegram-бот для поиска первоисточников и аккуратной проверки публикаций**
 
 ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-0.1.2-2563eb)
+![Version](https://img.shields.io/badge/version-0.1.3-2563eb)
 ![PM2](https://img.shields.io/badge/process-PM2-2b037a?logo=pm2)
 ![License](https://img.shields.io/badge/license-MIT-111827)
 
@@ -27,12 +27,11 @@
 ## Быстрая установка
 
 ```bash
-git clone https://github.com/romanich237/check-news.git
-cd check-news
+curl -fsSL https://raw.githubusercontent.com/romanich237/check-news/main/install.sh -o install.sh
 sudo bash install.sh
 ```
 
-Установщик запросит токен Telegram-бота, Base URL, ID модели и токен выбранного API. Ключ Tavily для поиска подтверждений можно не указывать.
+Установщик сам клонирует ветку `main` непосредственно в `/opt/check-news`, после чего запросит токен Telegram-бота, Base URL, ID модели и токен выбранного API. Ключ Tavily для поиска подтверждений можно не указывать.
 
 После установки бот работает под управлением PM2:
 
@@ -45,7 +44,7 @@ pm2 logs check-news
 
 ```bash
 systemctl status check-news-update.timer
-sudo /opt/check-news/scripts/update.sh
+sudo /opt/check-news/deploy/update.sh
 ```
 
 ## Ручной запуск

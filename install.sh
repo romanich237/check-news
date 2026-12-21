@@ -8,6 +8,8 @@ fi
 
 APP_DIR="/opt/check-news"
 SERVICE_NAME="check-news"
+REPO_URL="${CHECK_NEWS_REPO_URL:-https://github.com/romanich237/check-news.git}"
+BRANCH="main"
 
 read_value() {
   local prompt="$1"
@@ -32,15 +34,35 @@ require_value() {
   fi
 }
 
-if ! command -v node >/dev/null 2>&1 || [[ "$(node -p 'Number(process.versions.node.split(`.`)[0])' 2>/dev/null || echo 0)" -lt 20 ]]; then
+if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
   apt-get update
   apt-get install -y ca-certificates curl git
+fi
+
+if ! command -v node >/dev/null 2>&1 || [[ "$(node -p 'Number(process.versions.node.split(`.`)[0])' 2>/dev/null || echo 0)" -lt 20 ]]; then
   curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
   apt-get install -y nodejs
 fi
 
-mkdir -p "${APP_DIR}"
-cp -a . "${APP_DIR}/"
+if [[ -d "${APP_DIR}/.git" ]]; then
+  cd "${APP_DIR}"
+  if ! git diff --quiet || ! git diff --cached --quiet; then
+    echo "Установка остановлена: в ${APP_DIR} есть несохранённые изменения" >&2
+    exit 1
+  fi
+  git fetch origin "${BRANCH}"
+  git checkout "${BRANCH}"
+  git pull --ff-only origin "${BRANCH}"
+elif [[ -e "${APP_DIR}" ]]; then
+  if [[ -n "$(find "${APP_DIR}" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]]; then
+    echo "Установка остановлена: каталог ${APP_DIR} занят и не является Git-репозиторием" >&2
+    exit 1
+  fi
+  git clone --branch "${BRANCH}" --single-branch "${REPO_URL}" "${APP_DIR}"
+else
+  git clone --branch "${BRANCH}" --single-branch "${REPO_URL}" "${APP_DIR}"
+fi
+
 cd "${APP_DIR}"
 npm ci --omit=dev
 
@@ -88,7 +110,7 @@ if systemctl list-unit-files "${SERVICE_NAME}.service" >/dev/null 2>&1; then
 fi
 
 pm2 delete "${SERVICE_NAME}" >/dev/null 2>&1 || true
-pm2 start ecosystem.config.cjs
+pm2 start deploy/ecosystem.config.cjs
 pm2 save --force
 pm2 startup systemd -u root --hp /root >/dev/null
 
@@ -101,7 +123,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=${APP_DIR}
-ExecStart=${APP_DIR}/scripts/update.sh
+ExecStart=${APP_DIR}/deploy/update.sh
 EOF
 
 cat > "/etc/systemd/system/${SERVICE_NAME}-update.timer" <<EOF
@@ -118,7 +140,7 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
-chmod +x "${APP_DIR}/scripts/update.sh"
+chmod +x "${APP_DIR}/deploy/update.sh"
 systemctl daemon-reload
 systemctl enable --now "${SERVICE_NAME}-update.timer"
 

@@ -53,7 +53,7 @@ npm ci --omit=dev
 if pm2 describe "${PROCESS_NAME}" >/dev/null 2>&1; then
   pm2 restart "${PROCESS_NAME}" --update-env
 else
-  pm2 start ecosystem.config.cjs
+  pm2 start deploy/ecosystem.config.cjs
 fi
 
 pm2 save --force
