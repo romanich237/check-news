@@ -5,7 +5,8 @@
 **Telegram-бот для поиска первоисточников и аккуратной проверки публикаций**
 
 ![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-0.1.1-2563eb)
+![Version](https://img.shields.io/badge/version-0.1.2-2563eb)
+![PM2](https://img.shields.io/badge/process-PM2-2b037a?logo=pm2)
 ![License](https://img.shields.io/badge/license-MIT-111827)
 
 </div>
@@ -21,6 +22,7 @@
 - анализирует текст на изображениях;
 - работает с любым OpenAI-совместимым API;
 - ограничивает доступ к боту по Telegram ID.
+- автоматически устанавливает обновления из ветки `main`.
 
 ## Быстрая установка
 
@@ -32,11 +34,18 @@ sudo bash install.sh
 
 Установщик запросит токен Telegram-бота, Base URL, ID модели и токен выбранного API. Ключ Tavily для поиска подтверждений можно не указывать.
 
-После установки бот работает как служба `check-news`:
+После установки бот работает под управлением PM2:
 
 ```bash
-systemctl status check-news
-journalctl -u check-news -f
+pm2 status
+pm2 logs check-news
+```
+
+Новые версии проверяются каждые 15 минут. Обновление применяется только при возможности безопасного fast-forward и после успешной проверки кода.
+
+```bash
+systemctl status check-news-update.timer
+sudo /opt/check-news/scripts/update.sh
 ```
 
 ## Ручной запуск

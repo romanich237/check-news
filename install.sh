@@ -44,6 +44,10 @@ cp -a . "${APP_DIR}/"
 cd "${APP_DIR}"
 npm ci --omit=dev
 
+if ! command -v pm2 >/dev/null 2>&1; then
+  npm install -g pm2
+fi
+
 if [[ ! -f .env ]]; then
   echo
   echo "Настройка Telegram-бота"
@@ -78,32 +82,49 @@ if [[ ! -f .env ]]; then
   chmod 600 .env
 fi
 
-cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
+if systemctl list-unit-files "${SERVICE_NAME}.service" >/dev/null 2>&1; then
+  systemctl disable --now "${SERVICE_NAME}.service" 2>/dev/null || true
+  rm -f "/etc/systemd/system/${SERVICE_NAME}.service"
+fi
+
+pm2 delete "${SERVICE_NAME}" >/dev/null 2>&1 || true
+pm2 start ecosystem.config.cjs
+pm2 save --force
+pm2 startup systemd -u root --hp /root >/dev/null
+
+cat > "/etc/systemd/system/${SERVICE_NAME}-update.service" <<EOF
 [Unit]
-Description=Check News Telegram Bot
+Description=Check News automatic update
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-Type=simple
+Type=oneshot
 WorkingDirectory=${APP_DIR}
-EnvironmentFile=${APP_DIR}/.env
-ExecStart=/usr/bin/node ${APP_DIR}/src/index.js
-Restart=always
-RestartSec=5
-User=root
-
-[Install]
-WantedBy=multi-user.target
+ExecStart=${APP_DIR}/scripts/update.sh
 EOF
 
-systemctl daemon-reload
-systemctl enable "${SERVICE_NAME}"
+cat > "/etc/systemd/system/${SERVICE_NAME}-update.timer" <<EOF
+[Unit]
+Description=Check News update timer
 
-systemctl restart "${SERVICE_NAME}"
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+RandomizedDelaySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+chmod +x "${APP_DIR}/scripts/update.sh"
+systemctl daemon-reload
+systemctl enable --now "${SERVICE_NAME}-update.timer"
 
 echo
 echo "Установка завершена"
-echo "Состояние: systemctl status ${SERVICE_NAME}"
-echo "Журнал: journalctl -u ${SERVICE_NAME} -f"
+echo "Состояние: pm2 status"
+echo "Журнал: pm2 logs ${SERVICE_NAME}"
+echo "Автообновление: systemctl status ${SERVICE_NAME}-update.timer"
 echo "Конфигурация: ${APP_DIR}/.env"
