@@ -1,0 +1,23 @@
+{
+  "name": "check-news",
+  "version": "0.1.0",
+  "description": "Telegram-бот для проверки новостей и поиска первоисточников",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js && node --check src/services/fact-checker.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.7",
+    "grammy": "^1.35.0",
+    "openai": "^4.85.4",
+    "p-limit": "^6.2.0",
+    "zod": "^3.24.2"
+  }
+}
