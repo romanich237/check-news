@@ -5,8 +5,34 @@ import { extractUrls, truncate } from '../utils/text.js';
 import { readPage } from './page-reader.js';
 import { searchWeb } from './search.js';
 
-const openai = new OpenAI({ apiKey: config.openaiApiKey, baseURL: config.openaiBaseUrl });
+const ai = new OpenAI({ apiKey: config.aiApiKey, baseURL: config.aiBaseUrl });
 const limit = pLimit(3);
+
+function parseJson(content) {
+  const cleaned = content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  return JSON.parse(cleaned);
+}
+
+async function createStructuredCompletion(messages) {
+  const baseRequest = {
+    model: config.aiModel,
+    temperature: 0.1,
+    messages
+  };
+
+  try {
+    return await ai.chat.completions.create({
+      ...baseRequest,
+      response_format: { type: 'json_schema', json_schema: jsonSchema }
+    });
+  } catch (error) {
+    console.warn('Провайдер не принял JSON Schema, используется совместимый режим:', error.message);
+    return ai.chat.completions.create({
+      ...baseRequest,
+      response_format: { type: 'json_object' }
+    });
+  }
+}
 
 const jsonSchema = {
   name: 'fact_check',
@@ -56,8 +82,8 @@ async function prepareEvidence(text) {
     urls.map((url) => limit(() => readPage(url).catch((error) => ({ requestedUrl: url, error: error.message }))))
   );
 
-  const queryResponse = await openai.chat.completions.create({
-    model: config.openaiModel,
+  const queryResponse = await ai.chat.completions.create({
+    model: config.aiModel,
     temperature: 0,
     messages: [
       { role: 'system', content: 'Сформулируй один короткий поисковый запрос для проверки главного фактического утверждения. Верни только запрос.' },
@@ -85,15 +111,10 @@ export async function checkText(text, imageUrl) {
   ];
   if (imageUrl) content.push({ type: 'image_url', image_url: { url: imageUrl, detail: 'high' } });
 
-  const response = await openai.chat.completions.create({
-    model: config.openaiModel,
-    temperature: 0.1,
-    response_format: { type: 'json_schema', json_schema: jsonSchema },
-    messages: [
+  const response = await createStructuredCompletion([
       { role: 'system', content: 'Ты аккуратный фактчекер. Твоя задача — показать пользователю основания вывода и границы проверки, а не вынести категоричный вердикт без доказательств.' },
       { role: 'user', content }
-    ]
-  });
+    ]);
 
-  return JSON.parse(response.choices[0].message.content);
+  return parseJson(response.choices[0].message.content);
 }

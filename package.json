@@ -1,6 +1,6 @@
 {
   "name": "check-news",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Telegram-бот для проверки новостей и поиска первоисточников",
   "type": "module",
   "main": "src/index.js",
